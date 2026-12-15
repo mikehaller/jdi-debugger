@@ -1,0 +1,69 @@
+> **Archive notice:** This project is an archive of experiments from 20+ years
+> ago. It is not a mature project, is not maintained, and is provided as-is
+> for historical reference.
+>
+> **Legal notice:** This project is **not legally cleared for open-sourcing**.
+> Any license file in this repository is historical and does not grant rights
+> of reuse.
+
+# Smartwerkz Debugger (JDI Time-Travel Debugger)
+
+A **time-travel debugger for Java** — records an entire debug session
+step-by-step into a relational database, enabling **forward and backward
+navigation in time** through the recorded session.
+
+## How It Works
+
+1. **Record** — Attaches as a JDI listener to a target JVM, hooking into
+   `StepEvent` at `STEP_MIN`/`STEP_INTO` granularity
+2. **Persist** — Every step, method entry, and visible local variable is
+   persisted as JPA entities via Hibernate to an in-memory H2 database
+3. **Replay** — Query any point in time: "What were the variables at step
+   50?" or "Show all method calls between steps 200–300"
+
+Essentially an **event-sourced debugger** — captures the full state delta at
+each step rather than relying on transient interactive inspection.
+
+## Architecture
+
+- **JDI** (`com.sun.jdi`) — attaches to the target JVM and listens to debug
+  events
+- **Spring** — dependency injection and ORM configuration
+- **Hibernate + JPA** — persistence of steps, methods, variables, threads,
+  classloaders
+- **H2 Database** — embedded, in-memory storage for recordings
+
+## History
+
+Developed around **2007** by Mike Haller as a Smartwerkz internal tool.
+The concept of recording and replaying debug sessions was forward-thinking
+for its era — similar ideas appeared in commercial tools (Chronon,
+UndoDB) years later.
+
+## Building
+
+Requires **JDK 17+** (not just JRE — the JDI API requires `jdk.jdi` module)
+and Maven:
+
+```sh
+mvn package
+```
+
+## Running
+
+```sh
+mvn exec:java -Dexec.mainClass="com.smartwerkz.debugger.Debugger"
+```
+
+## Limitations
+
+- The `jdk.jdi` module requires `--add-exports` flags on Java 9+ (handled
+  automatically by the Maven build)
+- Must run with a JDK (not just JRE) because JDI is part of `tools.jar` /
+  `jdk.jdi` module
+- The original test had a hardcoded Windows classpath — tests are skipped
+  in CI and designed to be run locally
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE).
