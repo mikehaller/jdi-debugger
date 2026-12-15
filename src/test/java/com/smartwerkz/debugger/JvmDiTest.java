@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
 
@@ -21,6 +22,7 @@ import com.sun.jdi.connect.Connector;
 import com.sun.jdi.connect.LaunchingConnector;
 import com.sun.jdi.connect.Connector.Argument;
 
+@Ignore("Spring config SpringApplicationContext-Development.xml is missing from the archived source; testBootstrap additionally hardcodes a Windows debuggee classpath (C:/workspaces/33rc1-Spielwiese/...) and golden JDI event counts - environment-locked. Kept for the archive; compilation errors fixed.")
 public class JvmDiTest {
 
 	private ClassPathXmlApplicationContext ctx;
@@ -57,13 +59,13 @@ public class JvmDiTest {
 		Long runId = debugger.recordSession(launch, arguments);
 
 		DRun run = debugger.getRun(runId);
-		assertEquals(105, run.getEventCount());
+		assertEquals(105L, run.getEventCount().longValue());
 
 		DStep step50 = debugger.getStep(50L);
 		assertEquals("doSomething", step50.getMethodName());
-		assertEquals(23, step50.getLineNumber());
-		assertEquals(13, step50.getCodeIndex());
-		assertEquals(2, step50.getStackFrameDepth());
+		assertEquals(23, step50.getLineNumber().intValue());
+		assertEquals(13L, step50.getCodeIndex().longValue());
+		assertEquals(2, step50.getStackFrameDepth().intValue());
 
 		Collection<DVariable> variables = debugger.getVariables(50L);
 		assertEquals(1, variables.size());

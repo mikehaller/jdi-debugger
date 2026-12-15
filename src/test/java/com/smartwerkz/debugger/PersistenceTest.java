@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
 
@@ -17,6 +18,7 @@ import com.smartwerkz.debugger.model.DRun;
 import com.smartwerkz.debugger.model.DRunArgument;
 import com.smartwerkz.debugger.model.DStep;
 
+@Ignore("Spring config SpringApplicationContext-Unittesting.xml is missing from the archived source, so setup() cannot load a context. Kept for the archive; compilation errors fixed.")
 public class PersistenceTest {
 
 	private ClassPathXmlApplicationContext ctx;
@@ -75,7 +77,7 @@ public class PersistenceTest {
 
 		assertEquals(1, dao.count(DRun.class));
 		DRun find = dao.find(DRun.class, 1L);
-		assertEquals(123L, find.getAbsoluteStartTimestamp());
+		assertEquals(123L, find.getAbsoluteStartTimestamp().longValue());
 	}
 
 	@Test
