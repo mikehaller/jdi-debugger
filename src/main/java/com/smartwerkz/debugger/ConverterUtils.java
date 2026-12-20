@@ -33,10 +33,18 @@ public class ConverterUtils {
 				final DRunArgument arg = new DRunArgument();
 				arg.setDRun(run);
 				arg.setKey(entry.getKey());
-				arg.setValue(entry.getValue().value());
+				arg.setValue(truncate(entry.getValue().value(), 4000));
 				dRunArguments.add(arg);
 			}
 		}
 		return Collections.unmodifiableSet(dRunArguments);
+	}
+
+	/** Defensive truncation so oversized values can't break persistence. */
+	private static String truncate(String value, int maxLength) {
+		if (value == null || value.length() <= maxLength) {
+			return value;
+		}
+		return value.substring(0, maxLength);
 	}
 }

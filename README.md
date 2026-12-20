@@ -62,9 +62,20 @@ mvn package
 
 ## Running
 
+The debugger ships with a CLI launcher (`com.smartwerkz.debugger.Debugger`):
+
 ```sh
-mvn exec:java -Dexec.mainClass="com.smartwerkz.debugger.Debugger"
+# Record the bundled TestMain debuggee (debuggee must be on the classpath)
+mvn exec:java -Dexec.args="com.smartwerkz.debuggee.TestMain"
+
+# Or against your own program, with an explicit debuggee classpath
+mvn exec:java -Dexec.args="-cp /path/to/debuggee-classes com.example.MyProgram"
 ```
+
+The launcher starts the debuggee as a child JVM, records the whole session
+(steps, variables, breakpoints, watchpoints, exceptions, monitor contention)
+and prints a summary when the debuggee exits. Note that JDI's launching
+connector cannot pass arguments to the debuggee's `main()`.
 
 ## Limitations
 

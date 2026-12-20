@@ -1,5 +1,8 @@
 package com.smartwerkz.debugger;
 
+import java.io.File;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
@@ -7,6 +10,7 @@ import java.util.Map;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.context.support.ClassPathXmlApplicationContext;
 
 import com.smartwerkz.debugger.dao.DebuggerDao;
 import com.smartwerkz.debugger.model.DMethod;
@@ -15,6 +19,7 @@ import com.smartwerkz.debugger.model.DStep;
 import com.smartwerkz.debugger.model.DThread;
 import com.smartwerkz.debugger.model.DVariable;
 import com.sun.jdi.AbsentInformationException;
+import com.sun.jdi.Bootstrap;
 import com.sun.jdi.Field;
 import com.sun.jdi.IncompatibleThreadStateException;
 import com.sun.jdi.LocalVariable;
@@ -23,7 +28,10 @@ import com.sun.jdi.StackFrame;
 import com.sun.jdi.ThreadReference;
 import com.sun.jdi.Value;
 import com.sun.jdi.VirtualMachine;
+import com.sun.jdi.VirtualMachineManager;
+import com.sun.jdi.connect.Connector;
 import com.sun.jdi.connect.Connector.Argument;
+import com.sun.jdi.connect.LaunchingConnector;
 import com.sun.jdi.event.BreakpointEvent;
 import com.sun.jdi.event.ClassPrepareEvent;
 import com.sun.jdi.event.ClassUnloadEvent;
@@ -471,6 +479,127 @@ public class Debugger {
 
 	public Collection<DVariable> getVariables(Long stepId) {
 		return debuggerDao.findVariablesForStep(stepId);
+	}
+
+	/**
+	 * CLI entry point: launches the given debuggee main class as a child
+	 * JVM, records the full debug session (steps, variables, breakpoints,
+	 * watchpoints, exceptions, monitor contention) and prints a summary
+	 * when the debuggee exits.
+	 *
+	 * Usage: Debugger [-cp <debuggee-classpath>] <main-class>
+	 *
+	 * Note: JDI's launching connector cannot pass arguments to the
+	 * debuggee's main() - extra command line arguments are ignored with a
+	 * warning.
+	 */
+	public static void main(String[] args) throws Exception {
+		String debuggeeClasspath = defaultDebuggeeClasspath();
+		int index = 0;
+		if (args.length > 1 && "-cp".equals(args[0])) {
+			debuggeeClasspath = args[1];
+			index = 2;
+		}
+		if (index >= args.length) {
+			System.err.println("Usage: Debugger [-cp <debuggee-classpath>] "
+					+ "<main-class>");
+			System.exit(1);
+			return;
+		}
+		final String mainClass = args[index];
+		if (args.length > index + 1) {
+			System.err.println("WARNING: JDI's launching connector cannot "
+					+ "pass arguments to the debuggee's main(); ignoring "
+					+ (args.length - index - 1) + " extra argument(s).");
+		}
+
+		ClassPathXmlApplicationContext ctx = new ClassPathXmlApplicationContext(
+				"SpringApplicationContext-Development.xml");
+		try {
+			Debugger debugger = (Debugger) ctx.getBean("debugger");
+
+			VirtualMachineManager vmm = Bootstrap.virtualMachineManager();
+			LaunchingConnector connector = null;
+			for (Connector candidate : vmm.allConnectors()) {
+				if ("com.sun.jdi.CommandLineLaunch"
+						.equals(candidate.name())) {
+					connector = (LaunchingConnector) candidate;
+					break;
+				}
+			}
+			if (connector == null) {
+				System.err.println("No JDI launching connector available");
+				System.exit(2);
+				return;
+			}
+
+			Map<String, Argument> arguments = connector.defaultArguments();
+			arguments.get("main").setValue(mainClass);
+			arguments.get("options").setValue(
+					"-cp " + debuggeeClasspath);
+
+			System.out.println("Launching debuggee " + mainClass + " ...");
+			VirtualMachine vm = connector.launch(arguments);
+			long runId = debugger.recordSession(vm, arguments);
+			printSummary(debugger, runId);
+		} finally {
+			ctx.close();
+		}
+	}
+
+	/**
+	 * Best-effort debuggee classpath default: the current java.class.path
+	 * plus anything visible to URLClassLoader-based classloaders (e.g. the
+	 * isolated classloader exec:java uses), so the bundled debuggees work
+	 * without an explicit -cp.
+	 */
+	private static String defaultDebuggeeClasspath() {
+		List<String> entries = new LinkedList<String>();
+		addAllClasspathEntries(entries, System.getProperty("java.class.path"));
+		ClassLoader cl = Debugger.class.getClassLoader();
+		while (cl != null) {
+			if (cl instanceof URLClassLoader) {
+				for (URL url : ((URLClassLoader) cl).getURLs()) {
+					try {
+						addAllClasspathEntries(entries, new File(
+								url.toURI()).getAbsolutePath());
+					} catch (Exception e) {
+						// ignore non-file URLs
+					}
+				}
+			}
+			cl = cl.getParent();
+		}
+		StringBuilder sb = new StringBuilder();
+		for (String entry : entries) {
+			if (sb.length() > 0) {
+				sb.append(File.pathSeparatorChar);
+			}
+			sb.append(entry);
+		}
+		return sb.toString();
+	}
+
+	private static void addAllClasspathEntries(List<String> entries,
+			String classpath) {
+		if (classpath == null) {
+			return;
+		}
+		for (String entry : classpath.split(File.pathSeparator)) {
+			if (entry.trim().length() > 0 && !entries.contains(entry)) {
+				entries.add(entry);
+			}
+		}
+	}
+
+	private static void printSummary(Debugger debugger, long runId) {
+		DRun run = debugger.getRun(runId);
+		int stepCount = debugger.debuggerDao.findAll(DStep.class).size();
+		int methodCount = debugger.debuggerDao.findAll(DMethod.class).size();
+		System.out.println("Session recorded: run #" + runId);
+		System.out.println("  events : " + run.getEventCount());
+		System.out.println("  steps  : " + stepCount);
+		System.out.println("  methods: " + methodCount);
 	}
 
 }

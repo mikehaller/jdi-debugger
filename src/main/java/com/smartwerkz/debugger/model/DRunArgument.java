@@ -1,5 +1,6 @@
 package com.smartwerkz.debugger.model;
 
+import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
@@ -22,6 +23,9 @@ public class DRunArgument extends DBase {
 	@JoinColumn(name="RUN_ID", nullable=false)
 	private DRun dRun;
 	private String key;
+
+	/** Classpath-style values can be long; keep well beyond the 255 default. */
+	@Column(length = 4000)
 	private String value;
 
 	public DRun getDRun() {
