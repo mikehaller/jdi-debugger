@@ -1,5 +1,6 @@
 package com.smartwerkz.debugger.model;
 
+import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
@@ -22,8 +23,11 @@ public class DMethod extends DBase {
 	private String name;
 
 	private String declaringTypeName;
+	// Signatures of generic/lambdified JDK classes can easily exceed 255 chars.
+	@Column(length = 4000)
 	private String genericSignature;
 	private String returnTypeName;
+	@Column(length = 4000)
 	private String signature;
 
 	@ManyToOne

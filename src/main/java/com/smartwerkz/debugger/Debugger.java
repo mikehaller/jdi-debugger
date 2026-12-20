@@ -86,6 +86,10 @@ public class Debugger {
 				.createMethodEntryRequest();
 		methodEntryRequest.addClassExclusionFilter("java.*");
 		methodEntryRequest.addClassExclusionFilter("sun.*");
+		// Modern JVM (9+) internals were not a thing in 2007; exclude them too
+		// so we don't try to record JDK-internal machinery.
+		methodEntryRequest.addClassExclusionFilter("jdk.*");
+		methodEntryRequest.addClassExclusionFilter("javax.*");
 		methodEntryRequest.enable();
 
 		// Stepping Loop
@@ -136,6 +140,8 @@ public class Debugger {
 									StepRequest.STEP_MIN, StepRequest.STEP_INTO);
 					stepRequest.addClassExclusionFilter("java.*");
 					stepRequest.addClassExclusionFilter("sun.*");
+					stepRequest.addClassExclusionFilter("jdk.*");
+					stepRequest.addClassExclusionFilter("javax.*");
 					stepRequest.enable();
 				}
 				if (event instanceof VMDeathEvent) {
@@ -269,6 +275,12 @@ public class Debugger {
 						for (LocalVariable localVariable : visibleVariables) {
 							// TODO: How to find Deltas
 							Value value = frame.getValue(localVariable);
+							if (value == null) {
+								// Local not yet initialized on this step - skip it.
+								// (Modern JVMs report more visible-but-uninitialized
+								// locals than the 2007 JVMs this code was written for.)
+								continue;
+							}
 // System.out.println("\t\tLocal Variable: "
 // + localVariable.name() + " = " + value);
 							final DVariable dVariable = new DVariable();
