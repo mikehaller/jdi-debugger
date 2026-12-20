@@ -126,6 +126,24 @@ DStep fooFirst = query.findFirstStepWithVariable(runId, "foo");
 `TimeTravelQueryTest` runs exactly these questions against a recorded
 `TestMain` session.
 
+### Query CLI
+
+`QueryMain` wraps the same API for ad-hoc use against a saved database:
+
+```sh
+java -cp target/classes:$(cat cp.txt) com.smartwerkz.debugger.query.QueryMain \
+    -db recordings/my-session.h2 --list-runs
+java -cp ... com.smartwerkz.debugger.query.QueryMain \
+    -db recordings/my-session.h2 --run 1 \
+    --at-method doAnotherThing --when i=2 --show x
+# Moment: step #129 com.smartwerkz.debuggee.TestMain.doAnotherThing.28 (depth 3, t+9423ms)
+# x = 2 (int, frame 1, step #129)
+```
+
+Modes: `--list-runs`, `--run <id>`, `--steps`, `--vars <stepId>`,
+`--at-method <M> --when <v>=<val> [--show <v>]`, `--first-seen <var>`.
+Without `--run <id>`, the latest recorded session is queried.
+
 ## Limitations
 
 - The `jdk.jdi` module requires `--add-exports` flags on Java 9+ (handled
