@@ -26,7 +26,7 @@ import com.sun.jdi.connect.LaunchingConnector;
 
 /**
  * Formalizes the canonical time-travel questions against a recorded
- * {@code TestMain} session, using the plain-JPA {@link TimeTravelQuery} API:
+ * {@code TestMain} session, using the plain-JPA {@link TimeTravelQuery} API.
  *
  * <ul>
  * <li>"At the moment doAnotherThing ran with i == 2, what was x?" -&gt; 2

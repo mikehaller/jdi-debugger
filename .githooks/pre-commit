@@ -1,0 +1,68 @@
+#!/bin/sh
+#
+# Pre-commit lint hook: Java (checkstyle), Javadoc (doclint via javadoc
+# tool) and Markdown (markdownlint-cli2). Runs only the checks relevant
+# to the staged files.
+#
+# Enable once per clone:
+#
+#     git config core.hooksPath .githooks
+#
+set -e
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+cd "$REPO_ROOT"
+
+# --- Locate toolchain if not on PATH (user-space installs). ---
+if ! command -v mvn >/dev/null 2>&1; then
+	for candidate in "$HOME"/tools/apache-maven-*/bin; do
+		if [ -x "$candidate/mvn" ]; then
+			PATH="$candidate:$PATH"
+			break
+		fi
+	done
+fi
+if [ -z "$JAVA_HOME" ] || ! command -v java >/dev/null 2>&1; then
+	for candidate in "$HOME"/tools/jdk-*; do
+		if [ -x "$candidate/bin/java" ]; then
+			JAVA_HOME="$candidate"
+			PATH="$candidate/bin:$PATH"
+			export JAVA_HOME
+			break
+		fi
+	done
+fi
+
+# --- Which checks do we need? ---
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+NEED_JAVA=0
+NEED_MARKDOWN=0
+echo "$STAGED" | grep -q '\.java$' && NEED_JAVA=1
+echo "$STAGED" | grep -q '\.md$' && NEED_MARKDOWN=1
+
+if [ "$NEED_JAVA" = "0" ] && [ "$NEED_MARKDOWN" = "0" ]; then
+	exit 0
+fi
+
+if [ "$NEED_JAVA" = "1" ]; then
+	if ! command -v mvn >/dev/null 2>&1; then
+		echo "pre-commit: maven not found - install Maven or add it to PATH" >&2
+		exit 1
+	fi
+	echo "pre-commit: checkstyle..."
+	mvn --batch-mode -q checkstyle:check
+	echo "pre-commit: javadoc lint..."
+	mvn --batch-mode -q javadoc:javadoc
+fi
+
+if [ "$NEED_MARKDOWN" = "1" ]; then
+	if command -v markdownlint-cli2 >/dev/null 2>&1; then
+		echo "pre-commit: markdownlint..."
+		markdownlint-cli2 "*.md"
+	elif command -v npx >/dev/null 2>&1; then
+		echo "pre-commit: markdownlint (via npx)..."
+		npx --yes markdownlint-cli2 "*.md"
+	else
+		echo "pre-commit: markdownlint-cli2 not found (needs Node.js) - skipping markdown lint" >&2
+	fi
+fi

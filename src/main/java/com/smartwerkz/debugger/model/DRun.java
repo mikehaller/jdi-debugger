@@ -13,7 +13,7 @@ import javax.persistence.OneToMany;
 @Entity
 public class DRun extends DBase {
 	/**
-	 * SUID
+	 * SUID.
 	 */
 	private static final long serialVersionUID = 1L;
 

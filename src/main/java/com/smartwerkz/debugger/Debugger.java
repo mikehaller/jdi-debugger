@@ -277,14 +277,16 @@ public class Debugger {
 						}
 					}
 					if (event instanceof MonitorContendedEnteredEvent) {
-						MonitorContendedEnteredEvent monitorContendedEnteredEvent = (MonitorContendedEnteredEvent) event;
+						MonitorContendedEnteredEvent monitorContendedEnteredEvent =
+								(MonitorContendedEnteredEvent) event;
 						if (log.isTraceEnabled()) {
 							log.trace("Monitor Contended Entered: "
 									+ monitorContendedEnteredEvent.monitor());
 						}
 					}
 					if (event instanceof MonitorContendedEnterEvent) {
-						MonitorContendedEnterEvent monitorContendedEnterEvent = (MonitorContendedEnterEvent) event;
+						MonitorContendedEnterEvent monitorContendedEnterEvent =
+								(MonitorContendedEnterEvent) event;
 						if (log.isTraceEnabled()) {
 							log.trace("Monitor Contended Enter: "
 									+ monitorContendedEnterEvent.monitor());
@@ -292,7 +294,7 @@ public class Debugger {
 						DStep dStep = newLocatableStep(dRun, startTime,
 								monitorContendedEnterEvent, "MONITOR_CONTENDED",
 								"contending thread: "
-										+ monitorContendedEnterEvent.thread().name());
+									+ monitorContendedEnterEvent.thread().name());
 						debuggerDao.save(dStep);
 						steps.add(dStep);
 					}
@@ -387,9 +389,9 @@ public class Debugger {
 								// TODO: How to find Deltas
 								Value value = frame.getValue(localVariable);
 								if (value == null) {
-									// Local not yet initialized on this step - skip it.
-									// (Modern JVMs report more visible-but-uninitialized
-									// locals than the 2007 JVMs this code was written for.)
+									// Local not yet initialized here - skip.
+									// (Modern JVMs report more uninitialized
+									// locals than the 2007 JVMs assumed.)
 									continue;
 								}
 // System.out.println("\t\tLocal Variable: "
@@ -487,8 +489,8 @@ public class Debugger {
 	 * watchpoints, exceptions, monitor contention) and prints a summary
 	 * when the debuggee exits.
 	 *
-	 * Usage: Debugger [-cp <debuggee-classpath>] [-db <database-file>]
-	 * <main-class>
+	 * Usage: Debugger [-cp &lt;debuggee-classpath&gt;]
+	 * [-db &lt;database-file&gt;] &lt;main-class&gt;
 	 *
 	 * With -db, recordings persist in a file-backed H2 database at the given
 	 * path (schema is updated, never dropped) and the launcher reports the

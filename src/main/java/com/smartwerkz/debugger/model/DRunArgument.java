@@ -11,7 +11,7 @@ import javax.persistence.ManyToOne;
 @Entity
 public class DRunArgument extends DBase {
 	/**
-	 * SUID
+	 * SUID.
 	 */
 	private static final long serialVersionUID = 1L;
 

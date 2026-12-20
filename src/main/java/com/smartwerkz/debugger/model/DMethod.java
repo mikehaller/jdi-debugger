@@ -12,7 +12,7 @@ import javax.persistence.ManyToOne;
 public class DMethod extends DBase {
 
 	/**
-	 * SUID
+	 * SUID.
 	 */
 	private static final long serialVersionUID = 1L;
 

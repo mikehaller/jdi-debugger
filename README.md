@@ -1,3 +1,5 @@
+# Smartwerkz Debugger (JDI Time-Travel Debugger)
+
 > **Archive notice:** This project is an archive of experiments from 20+ years
 > ago. It is not a mature project, is not maintained, and is provided as-is
 > for historical reference.
@@ -5,8 +7,6 @@
 > **Legal notice:** This project is **not legally cleared for open-sourcing**.
 > Any license file in this repository is historical and does not grant rights
 > of reuse.
-
-# Smartwerkz Debugger (JDI Time-Travel Debugger)
 
 A **time-travel debugger for Java** — records an entire debug session
 step-by-step into a relational database, enabling **forward and backward
@@ -90,7 +90,7 @@ mvn exec:java -Dexec.args="-db recordings/my-session.h2 com.smartwerkz.debuggee.
 
 After each session the launcher reports the storage used, e.g.:
 
-```
+```text
 Session recorded: run #1
   events : 327
   steps  : 68
@@ -136,13 +136,40 @@ java -cp target/classes:$(cat cp.txt) com.smartwerkz.debugger.query.QueryMain \
 java -cp ... com.smartwerkz.debugger.query.QueryMain \
     -db recordings/my-session.h2 --run 1 \
     --at-method doAnotherThing --when i=2 --show x
-# Moment: step #129 com.smartwerkz.debuggee.TestMain.doAnotherThing.28 (depth 3, t+9423ms)
+# Moment: step #129 TestMain.doAnotherThing.28
+#   (depth 3, t+9423ms)
 # x = 2 (int, frame 1, step #129)
 ```
 
 Modes: `--list-runs`, `--run <id>`, `--steps`, `--vars <stepId>`,
 `--at-method <M> --when <v>=<val> [--show <v>]`, `--first-seen <var>`.
 Without `--run <id>`, the latest recorded session is queried.
+
+## Linting
+
+- **Java**: Checkstyle — `mvn checkstyle:check`
+  (config: `config/checkstyle/checkstyle.xml`)
+- **Javadoc**: doclint via `mvn javadoc:javadoc` — validates javadoc
+  syntax/references/HTML without demanding javadoc on every element
+- **Markdown**: [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2)
+  — `markdownlint-cli2 "*.md"`
+
+The same checks run on every pull request via
+`.github/workflows/lint.yml`.
+
+### Pre-commit hook
+
+Enable once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+`.githooks/pre-commit` then runs only the checks relevant to the staged
+files (Java changes → checkstyle + javadoc lint; markdown changes →
+markdownlint-cli2). It expects Maven/JDK on `PATH` (or installed under
+`~/tools/`) and `markdownlint-cli2` available (via `npm install -g
+markdownlint-cli2` or `npx`).
 
 ## Limitations
 

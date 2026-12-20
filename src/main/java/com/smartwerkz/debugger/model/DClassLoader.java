@@ -10,7 +10,7 @@ import javax.persistence.ManyToOne;
 public class DClassLoader extends DBase {
 
 	/**
-	 * SUID
+	 * SUID.
 	 */
 	private static final long serialVersionUID = 1L;
 
@@ -19,7 +19,7 @@ public class DClassLoader extends DBase {
 	private Long id;
 
 	/**
-	 * Class Type @ HashCode
+	 * Class Type @ HashCode.
 	 */
 	private String instanceId;
 

@@ -18,8 +18,8 @@ public interface DebuggerDao extends BaseDao {
 			String varName, String varValue);
 
 	/**
-	 * Nearest-first: STEP records of the given run with id <= upToStepId in
-	 * which the named variable was visible.
+	 * Nearest-first: STEP records of the given run with id {@code <=}
+	 * upToStepId in which the named variable was visible.
 	 */
 	List<DStep> findStepsWithVariableUpTo(Long runId, Long upToStepId,
 			String varName);

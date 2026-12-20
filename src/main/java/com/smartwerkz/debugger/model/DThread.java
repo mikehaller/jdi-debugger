@@ -11,7 +11,7 @@ import javax.persistence.ManyToOne;
 public class DThread extends DBase {
 
 	/**
-	 * SUID
+	 * SUID.
 	 */
 	private static final long serialVersionUID = 1L;
 

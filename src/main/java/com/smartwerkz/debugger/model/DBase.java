@@ -8,14 +8,14 @@ import org.apache.commons.lang.builder.ToStringBuilder;
 import org.apache.commons.lang.builder.ToStringStyle;
 
 /**
- * Is *not* an Entity
+ * Is *not* an Entity.
  * 
  * @author Mike Haller
  */
 public class DBase implements Serializable {
 
 	/**
-	 * SUID
+	 * SUID.
 	 */
 	private static final long serialVersionUID = 1L;
 
