@@ -1,1 +1,17 @@
 target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+*.swp
+
+# OS
+.DS_Store
+
+# local recordings / scratch
+recordings/
+*.log

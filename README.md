@@ -145,46 +145,20 @@ Modes: `--list-runs`, `--run <id>`, `--steps`, `--vars <stepId>`,
 `--at-method <M> --when <v>=<val> [--show <v>]`, `--first-seen <var>`.
 Without `--run <id>`, the latest recorded session is queried.
 
-## Linting
+## Contributing
 
-- **Java**: Checkstyle — `mvn checkstyle:check`
-  (config: `config/checkstyle/checkstyle.xml`)
-- **Javadoc**: doclint via `mvn javadoc:javadoc` — validates javadoc
-  syntax/references/HTML without demanding javadoc on every element
-- **Markdown**: [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2)
-  — `markdownlint-cli2 "*.md"`
-
-The same checks run on every pull request via
-`.github/workflows/lint.yml`.
-
-### Pre-commit hook
-
-Enable once per clone:
-
-```sh
-git config core.hooksPath .githooks
-```
-
-`.githooks/pre-commit` then runs only the checks relevant to the staged
-files (Java changes → checkstyle + javadoc lint; markdown changes →
-markdownlint-cli2). It expects Maven/JDK on `PATH` (or installed under
-`~/tools/`) and `markdownlint-cli2` available (via `npm install -g
-markdownlint-cli2` or `npx`).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, building and
+testing, code style, linting, the pre-commit hook, CI, and how to fork and
+open pull requests.
 
 ## Limitations
 
 - The `jdk.jdi` module requires `--add-exports` flags on Java 9+ (handled
   automatically by the Maven build)
-- Must run with a JDK (not just JRE) because JDI is part of `tools.jar` /
+- Must run with a JDK (not just a JRE) because JDI is part of the
   `jdk.jdi` module
-- The test suite runs headless and non-interactively: `JvmDiTest` launches
-  `com.smartwerkz.debuggee.TestMain` as a debuggee child JVM, records the
-  full session, and the test ends when the debuggee exits (with a JUnit
-  timeout as a safety net). `AdvancedFeaturesTest` records
-  `com.smartwerkz.debuggee.AdvancedTestMain`, which exercises breakpoints,
-  watchpoints, a thrown exception and monitor contention — again fully
-  automated, with the event loop resuming the target on its own.
-  `PersistenceTest` covers the DAO layer against an in-memory HSQLDB.
+- JDI's launching connector cannot pass command line arguments to the
+  debuggee's `main()`
 
 ## License
 
