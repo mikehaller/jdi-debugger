@@ -3,10 +3,6 @@
 > **Archive notice:** This project is an archive of experiments from 20+ years
 > ago. It is not a mature project, is not maintained, and is provided as-is
 > for historical reference.
->
-> **Legal notice:** This project is **not legally cleared for open-sourcing**.
-> Any license file in this repository is historical and does not grant rights
-> of reuse.
 
 A **time-travel debugger for Java** — records an entire debug session
 step-by-step into a relational database, enabling **forward and backward
@@ -50,6 +46,22 @@ Developed around **2007** by Mike Haller as a Smartwerkz internal tool.
 The concept of recording and replaying debug sessions was forward-thinking
 for its era — similar ideas appeared in commercial tools (Chronon,
 UndoDB) years later.
+
+After 15+ years in the archive, the project was **revived in December
+2026**: the lost Spring configuration was restored, the code was brought
+up to date for modern JVMs (JDK 17 / JDI), and the test suite was rebuilt
+to run headless and non-interactively. On top of that came event-typed
+recording with full stack-frame snapshots, non-interactive
+breakpoint/watchpoint/exception/monitor-contention support, a CLI
+launcher with file-backed persistence and storage reporting, a plain-JPQL
+time-travel query API with a query CLI, and a complete lint/CI setup
+(Checkstyle, javadoc doclint, markdownlint, pre-commit hook, GitHub
+Actions) — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The revival was done with the help of a **local LLM** — `qwen4-35b-a3b`
+running on *basalt* (NVIDIA GeForce RTX 5060 Ti, 16 GB VRAM) — driven by
+the [pi.dev](https://pi.dev) coding agent, so the experiment could be
+revived without any source code leaving the machine.
 
 ## Building
 
