@@ -28,6 +28,18 @@ public class DStep extends DBase {
 
 	private Integer stackFrameDepth;
 
+	/**
+	 * Kind of recorded event: STEP (default), BREAKPOINT, EXCEPTION,
+	 * WATCHPOINT or MONITOR_CONTENDED.
+	 */
+	private String eventType;
+
+	/**
+	 * Free-form detail for the event type (e.g. exception type name,
+	 * watched field, monitor identity).
+	 */
+	private String note;
+
 	public Long getAbsolutetimestamp() {
 		return absolutetimestamp;
 	}
@@ -98,6 +110,22 @@ public class DStep extends DBase {
 
 	public void setStackFrameDepth(Integer stackFrameDepth) {
 		this.stackFrameDepth = stackFrameDepth;
+	}
+
+	public String getEventType() {
+		return eventType;
+	}
+
+	public void setEventType(String eventType) {
+		this.eventType = eventType;
+	}
+
+	public String getNote() {
+		return note;
+	}
+
+	public void setNote(String note) {
+		this.note = note;
 	}
 
 	public String printShortLine() {

@@ -97,15 +97,58 @@ public class JvmDiTest {
 		assertTrue("expected steps inside the debuggee", sawDebuggeeStep);
 
 		boolean sawLoopVariable = false;
+		boolean sawLoopVariableInMainFrame = false;
 		Collection<DVariable> variables = dao.findAll(DVariable.class);
 		for (DVariable variable : variables) {
 			if ("x".equals(variable.getName())) {
 				sawLoopVariable = true;
 				assertEquals("int", variable.getTypeName());
+				assertNotNull("frame depth must be recorded", variable
+						.getFrameDepth());
+				if (variable.getFrameDepth() == 0
+						&& variable.getStep() != null
+						&& DEBUGGEE_MAIN_CLASS.equals(variable.getStep()
+								.getDeclaringType())) {
+					sawLoopVariableInMainFrame = true;
+				}
 			}
 		}
 		assertTrue("expected the debuggee's loop variable 'x' to be recorded",
 				sawLoopVariable);
+		assertTrue("expected 'x' in the main frame at depth 0",
+				sawLoopVariableInMainFrame);
+
+		// Issue #6: every step must snapshot ALL visible frames, so the
+		// caller's state is answerable from the step record itself. Find the
+		// doAnotherThing step recorded with i=2 and check its caller frame.
+		boolean sawCallerFrameOnCalleeStep = false;
+		for (DVariable variable : variables) {
+			if (!"i".equals(variable.getName())
+					|| !"2".equals(variable.getValue())
+					|| variable.getFrameDepth() == null
+					|| variable.getFrameDepth() != 0) {
+				continue;
+			}
+			DStep calleeStep = variable.getStep();
+			// The caller frame (depth 1) of the same step must hold x=2.
+			boolean callerHasX = false;
+			for (DVariable other : variables) {
+				if (other.getStep() != null
+						&& other.getStep().getId().equals(calleeStep.getId())
+						&& "x".equals(other.getName())
+						&& "2".equals(other.getValue())
+						&& Integer.valueOf(1).equals(other.getFrameDepth())) {
+					callerHasX = true;
+				}
+			}
+			if (callerHasX) {
+				sawCallerFrameOnCalleeStep = true;
+			}
+		}
+		assertTrue(
+				"expected the caller frame's x=2 to be recorded on the "
+						+ "doAnotherThing(i=2) step itself (issue #6)",
+				sawCallerFrameOnCalleeStep);
 	}
 
 	private LaunchingConnector getLaunchingConnector() {

@@ -32,6 +32,20 @@ public class DVariable extends DBase {
 	private String typeName;
 	private String value;
 
+	/**
+	 * Stack frame this variable was observed in: 0 = topmost frame,
+	 * 1 = its caller, and so on.
+	 */
+	private Integer frameDepth;
+
+	public Integer getFrameDepth() {
+		return frameDepth;
+	}
+
+	public void setFrameDepth(Integer frameDepth) {
+		this.frameDepth = frameDepth;
+	}
+
 	public DStep getStep() {
 		return step;
 	}

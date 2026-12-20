@@ -15,11 +15,22 @@ navigation in time** through the recorded session.
 ## How It Works
 
 1. **Record** — Attaches as a JDI listener to a target JVM, hooking into
-   `StepEvent` at `STEP_MIN`/`STEP_INTO` granularity
-2. **Persist** — Every step, method entry, and visible local variable is
-   persisted as JPA entities via Hibernate to an in-memory H2 database
+   `StepEvent` at `STEP_MIN`/`STEP_INTO` granularity. Every step snapshots
+   **all visible stack frames** (not just the top one), and breakpoints,
+   watchpoints, thrown exceptions and monitor contention are recorded too
+   (each `DStep` carries an `eventType`: `STEP`, `BREAKPOINT`, `WATCHPOINT`,
+   `EXCEPTION` or `MONITOR_CONTENDED`)
+2. **Persist** — Every step, method entry, and visible local variable (with
+   its stack-frame depth) is persisted as JPA entities via Hibernate to an
+   in-memory H2 database
 3. **Replay** — Query any point in time: "What were the variables at step
    50?" or "Show all method calls between steps 200–300"
+
+Breakpoints and watchpoints can be registered before recording starts
+(`Debugger.addBreakpoint(className, methodName)` /
+`Debugger.addWatchpoint(className, fieldName)`). The recording event loop
+resumes the target automatically on every hit — recording is fully
+headless and non-interactive, and sessions end when the debuggee exits.
 
 Essentially an **event-sourced debugger** — captures the full state delta at
 each step rather than relying on transient interactive inspection.
@@ -64,8 +75,11 @@ mvn exec:java -Dexec.mainClass="com.smartwerkz.debugger.Debugger"
 - The test suite runs headless and non-interactively: `JvmDiTest` launches
   `com.smartwerkz.debuggee.TestMain` as a debuggee child JVM, records the
   full session, and the test ends when the debuggee exits (with a JUnit
-  timeout as a safety net). `PersistenceTest` covers the DAO layer against
-  an in-memory HSQLDB.
+  timeout as a safety net). `AdvancedFeaturesTest` records
+  `com.smartwerkz.debuggee.AdvancedTestMain`, which exercises breakpoints,
+  watchpoints, a thrown exception and monitor contention — again fully
+  automated, with the event loop resuming the target on its own.
+  `PersistenceTest` covers the DAO layer against an in-memory HSQLDB.
 
 ## License
 

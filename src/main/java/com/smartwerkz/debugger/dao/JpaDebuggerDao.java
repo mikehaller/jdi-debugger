@@ -17,11 +17,7 @@ public class JpaDebuggerDao extends JpaBaseDao implements DebuggerDao {
 		Query query = entityManager.createQuery("SELECT x FROM "
 				+ DVariable.class.getName() + " x WHERE x.step.id = :stepId");
 		query.setParameter("stepId", stepId);
-		List resultList = query.getResultList();
-		for (Object object : resultList) {
-			System.out.println("Object:" + object);
-		}
-		return resultList;
+		return (List) query.getResultList();
 	}
 
 }

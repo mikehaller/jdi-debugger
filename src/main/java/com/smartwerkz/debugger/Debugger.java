@@ -15,8 +15,10 @@ import com.smartwerkz.debugger.model.DStep;
 import com.smartwerkz.debugger.model.DThread;
 import com.smartwerkz.debugger.model.DVariable;
 import com.sun.jdi.AbsentInformationException;
+import com.sun.jdi.Field;
 import com.sun.jdi.IncompatibleThreadStateException;
 import com.sun.jdi.LocalVariable;
+import com.sun.jdi.ReferenceType;
 import com.sun.jdi.StackFrame;
 import com.sun.jdi.ThreadReference;
 import com.sun.jdi.Value;
@@ -43,8 +45,12 @@ import com.sun.jdi.event.VMDeathEvent;
 import com.sun.jdi.event.VMDisconnectEvent;
 import com.sun.jdi.event.VMStartEvent;
 import com.sun.jdi.event.WatchpointEvent;
+import com.sun.jdi.request.ClassPrepareRequest;
 import com.sun.jdi.request.EventRequestManager;
+import com.sun.jdi.request.ExceptionRequest;
 import com.sun.jdi.request.MethodEntryRequest;
+import com.sun.jdi.request.ModificationWatchpointRequest;
+import com.sun.jdi.request.MonitorContendedEnterRequest;
 import com.sun.jdi.request.StepRequest;
 
 public class Debugger {
@@ -56,8 +62,34 @@ public class Debugger {
 
 	private DebuggerDao debuggerDao;
 
+	/** Breakpoint specs: [classNamePattern, methodNamePattern]. */
+	private final List<String[]> breakpointSpecs = new LinkedList<String[]>();
+
+	/** Watchpoint specs: [className, fieldName]. */
+	private final List<String[]> watchpointSpecs = new LinkedList<String[]>();
+
 	public void setDebuggerDao(DebuggerDao debuggerDao) {
 		this.debuggerDao = debuggerDao;
+	}
+
+	/**
+	 * Register a method-entry breakpoint to be armed when recording starts.
+	 * The class name must match the debuggee class exactly (dots, not
+	 * slashes). Hit breakpoints are persisted as DStep rows with eventType
+	 * "BREAKPOINT"; the event loop resumes the target automatically, so no
+	 * interactivity is required.
+	 */
+	public void addBreakpoint(String className, String methodName) {
+		breakpointSpecs.add(new String[] { className, methodName });
+	}
+
+	/**
+	 * Register a field watchpoint to be armed as soon as the given class is
+	 * prepared. Hits are persisted as DStep rows with eventType
+	 * "WATCHPOINT"; the event loop resumes the target automatically.
+	 */
+	public void addWatchpoint(String className, String fieldName) {
+		watchpointSpecs.add(new String[] { className, fieldName });
 	}
 
 	public long recordSession(final VirtualMachine launch,
@@ -92,6 +124,31 @@ public class Debugger {
 		methodEntryRequest.addClassExclusionFilter("javax.*");
 		methodEntryRequest.enable();
 
+		// Exception and monitor-contention events are NOT delivered unless
+		// explicitly requested - arm them so they get recorded.
+		ExceptionRequest exceptionRequest = eventRequestManager
+				.createExceptionRequest(null, true, true);
+		exceptionRequest.enable();
+		MonitorContendedEnterRequest monitorContendedEnterRequest = eventRequestManager
+				.createMonitorContendedEnterRequest();
+		monitorContendedEnterRequest.enable();
+		// Class preparation events are NOT delivered unless requested -
+		// needed to arm watchpoints on classes loaded after we attached.
+		ClassPrepareRequest classPrepareRequest = eventRequestManager
+				.createClassPrepareRequest();
+		classPrepareRequest.enable();
+
+		// Arm watchpoints for target classes that were prepared BEFORE we
+		// attached (the debuggee's main class usually is); the
+		// ClassPrepareEvent handler covers the rest.
+		for (final String[] spec : watchpointSpecs) {
+			for (final ReferenceType type : launch.allClasses()) {
+				if (spec[0].equals(type.name())) {
+					armWatchpoint(eventRequestManager, type, spec[1]);
+				}
+			}
+		}
+
 		// Stepping Loop
 		while (true) {
 			final EventSet eventSet = eventQueue.remove();
@@ -105,6 +162,16 @@ public class Debugger {
 					if (log.isTraceEnabled()) {
 						log.trace("Class Prepare: "
 								+ classPrepareEvent.referenceType().name());
+					}
+					// Arm configured watchpoints as soon as their class
+					// is prepared.
+					final String preparedName = classPrepareEvent
+							.referenceType().name();
+					for (final String[] spec : watchpointSpecs) {
+						if (spec[0].equals(preparedName)) {
+							armWatchpoint(eventRequestManager,
+									classPrepareEvent.referenceType(), spec[1]);
+						}
 					}
 				}
 				if (event instanceof ClassUnloadEvent) {
@@ -169,6 +236,18 @@ public class Debugger {
 							log.trace("Breakppoint: "
 									+ breakpointEvent.location());
 						}
+						// The breakpoint request can only filter by class,
+						// so match the method name here and ignore hits
+						// outside the registered breakpoint specs.
+						if (isRegisteredBreakpointHit(
+								breakpointEvent.location().declaringType()
+										.name(),
+								breakpointEvent.location().method().name())) {
+							DStep dStep = newLocatableStep(dRun, startTime,
+									breakpointEvent, "BREAKPOINT", null);
+							debuggerDao.save(dStep);
+							steps.add(dStep);
+						}
 					}
 					if (event instanceof ExceptionEvent) {
 						ExceptionEvent exceptionEvent = (ExceptionEvent) event;
@@ -176,6 +255,11 @@ public class Debugger {
 							log.trace("Exception: "
 									+ exceptionEvent.exception().type());
 						}
+						DStep dStep = newLocatableStep(dRun, startTime,
+								exceptionEvent, "EXCEPTION",
+								exceptionEvent.exception().type().name());
+						debuggerDao.save(dStep);
+						steps.add(dStep);
 					}
 					if (event instanceof MethodExitEvent) {
 						MethodExitEvent methodExitEvent = (MethodExitEvent) event;
@@ -197,6 +281,12 @@ public class Debugger {
 							log.trace("Monitor Contended Enter: "
 									+ monitorContendedEnterEvent.monitor());
 						}
+						DStep dStep = newLocatableStep(dRun, startTime,
+								monitorContendedEnterEvent, "MONITOR_CONTENDED",
+								"contending thread: "
+										+ monitorContendedEnterEvent.thread().name());
+						debuggerDao.save(dStep);
+						steps.add(dStep);
 					}
 					if (event instanceof MonitorWaitedEvent) {
 						MonitorWaitedEvent monitorWaitedEvent = (MonitorWaitedEvent) event;
@@ -219,6 +309,12 @@ public class Debugger {
 									+ watchpointEvent.field().name() + "="
 									+ watchpointEvent.valueCurrent());
 						}
+						DStep dStep = newLocatableStep(dRun, startTime,
+								watchpointEvent, "WATCHPOINT",
+								watchpointEvent.field().name() + " = "
+										+ watchpointEvent.valueCurrent());
+						debuggerDao.save(dStep);
+						steps.add(dStep);
 					}
 					if (event instanceof MethodEntryEvent) {
 						MethodEntryEvent methodEntryEvent = (MethodEntryEvent) event;
@@ -244,24 +340,25 @@ public class Debugger {
 							log.trace("Entering known method "
 									+ method.getName());
 						}
+						// Configured breakpoints: method-entry breakpoints
+						// fire MethodEntryEvents, so match class + method
+						// name here and record the hit.
+						if (isRegisteredBreakpointHit(
+								methodEntryEvent.method().declaringType()
+										.name(),
+								methodEntryEvent.method().name())) {
+							DStep dStep = newLocatableStep(dRun, startTime,
+									methodEntryEvent, "BREAKPOINT", null);
+							debuggerDao.save(dStep);
+							steps.add(dStep);
+						}
 					}
 					if (event instanceof StepEvent) {
 						StepEvent stepEvent = (StepEvent) event;
 
 						// Persist
-						final DStep dStep = new DStep();
-						dStep.setAbsolutetimestamp(System.currentTimeMillis());
-						dStep.setCodeIndex(stepEvent.location().codeIndex());
-						dStep.setDeclaringType(stepEvent.location()
-								.declaringType().name());
-						dStep.setLineNumber(stepEvent.location().lineNumber());
-						dStep.setMethodName(stepEvent.location().method()
-								.name());
-						dStep.setRelativeTimestamp(System.currentTimeMillis()
-								- startTime);
-						dStep.setRun(dRun);
-						dStep.setStackFrameDepth(stepEvent.thread()
-								.frameCount());
+						final DStep dStep = newLocatableStep(dRun, startTime,
+								stepEvent, "STEP", null);
 						debuggerDao.save(dStep);
 						steps.add(dStep);
 
@@ -269,27 +366,35 @@ public class Debugger {
 							log.trace("Step: " + dStep.printShortLine());
 						}
 
-						StackFrame frame = stepEvent.thread().frame(0);
-						List<LocalVariable> visibleVariables = frame
-								.visibleVariables();
-						for (LocalVariable localVariable : visibleVariables) {
-							// TODO: How to find Deltas
-							Value value = frame.getValue(localVariable);
-							if (value == null) {
-								// Local not yet initialized on this step - skip it.
-								// (Modern JVMs report more visible-but-uninitialized
-								// locals than the 2007 JVMs this code was written for.)
-								continue;
-							}
+						// Snapshot ALL visible stack frames, not just the
+						// top one, so point-in-time questions about caller
+						// frames can be answered from this single step record
+						// (issue #6).
+						final int frameCount = stepEvent.thread().frameCount();
+						for (int depth = 0; depth < frameCount; depth++) {
+							StackFrame frame = stepEvent.thread().frame(depth);
+							List<LocalVariable> visibleVariables = frame
+									.visibleVariables();
+							for (LocalVariable localVariable : visibleVariables) {
+								// TODO: How to find Deltas
+								Value value = frame.getValue(localVariable);
+								if (value == null) {
+									// Local not yet initialized on this step - skip it.
+									// (Modern JVMs report more visible-but-uninitialized
+									// locals than the 2007 JVMs this code was written for.)
+									continue;
+								}
 // System.out.println("\t\tLocal Variable: "
 // + localVariable.name() + " = " + value);
-							final DVariable dVariable = new DVariable();
-							dVariable.setRun(dRun);
-							dVariable.setStep(dStep);
-							dVariable.setName(localVariable.name());
-							dVariable.setValue(value.toString());
-							dVariable.setTypeName(value.type().name());
-							debuggerDao.save(dVariable);
+								final DVariable dVariable = new DVariable();
+								dVariable.setRun(dRun);
+								dVariable.setStep(dStep);
+								dVariable.setFrameDepth(depth);
+								dVariable.setName(localVariable.name());
+								dVariable.setValue(value.toString());
+								dVariable.setTypeName(value.type().name());
+								debuggerDao.save(dVariable);
+							}
 						}
 					}
 				}
@@ -299,6 +404,60 @@ public class Debugger {
 			}
 			eventSet.resume();
 		}
+	}
+
+	/**
+	 * Check whether a (class, method) pair hits one of the registered
+	 * breakpoint specs. Both must match exactly.
+	 */
+	private boolean isRegisteredBreakpointHit(String className,
+			String methodName) {
+		for (final String[] spec : breakpointSpecs) {
+			if (spec[0].equals(className) && spec[1].equals(methodName)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Enable a modification watchpoint on the given field, if present. */
+	private void armWatchpoint(EventRequestManager requestManager,
+			ReferenceType type, String fieldName)
+			throws AbsentInformationException {
+		Field field = type.fieldByName(fieldName);
+		if (field == null) {
+			if (log.isWarnEnabled()) {
+				log.warn("No field " + fieldName + " on " + type.name());
+			}
+			return;
+		}
+		ModificationWatchpointRequest watchpointRequest = requestManager
+				.createModificationWatchpointRequest(field);
+		watchpointRequest.enable();
+		if (log.isInfoEnabled()) {
+			log.info("Armed watchpoint on " + type.name() + "." + fieldName);
+		}
+	}
+
+	/**
+	 * Build a DStep for a locatable JDI event (step, breakpoint, exception,
+	 * watchpoint, monitor contention...), stamped with the given event type.
+	 */
+	private DStep newLocatableStep(DRun dRun, long startTime,
+			LocatableEvent event, String eventType, String note)
+			throws IncompatibleThreadStateException {
+		final DStep dStep = new DStep();
+		dStep.setAbsolutetimestamp(System.currentTimeMillis());
+		dStep.setRelativeTimestamp(System.currentTimeMillis() - startTime);
+		dStep.setRun(dRun);
+		dStep.setEventType(eventType);
+		dStep.setNote(note);
+		dStep.setStackFrameDepth(event.thread().frameCount());
+		dStep.setCodeIndex(event.location().codeIndex());
+		dStep.setDeclaringType(event.location().declaringType().name());
+		dStep.setLineNumber(event.location().lineNumber());
+		dStep.setMethodName(event.location().method().name());
+		return dStep;
 	}
 
 	public DRun getRun(Long runId) {
