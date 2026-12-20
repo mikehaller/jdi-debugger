@@ -72,4 +72,46 @@ public class PrintUtilsTest {
 
 	}
 
+	@Test
+	public void printEmptyStepList() throws Exception {
+		assertEquals("", PrintUtils.printSteps(new ArrayList<DStep>()));
+	}
+
+	@Test
+	public void printCollapsesConsecutiveDuplicatesOnSameLine() throws Exception {
+		// Multiple statements on one line produce several step events;
+		// only the first should be printed.
+		List<DStep> steps = new ArrayList<DStep>();
+		for (int i = 0; i < 3; i++) {
+			DStep step = new DStep();
+			step.setDeclaringType("example.Foo");
+			step.setMethodName("doSomething");
+			step.setLineNumber(7);
+			step.setStackFrameDepth(1);
+			steps.add(step);
+		}
+		assertEquals("example.Foo.doSomething:7\n",
+				PrintUtils.printSteps(steps));
+	}
+
+	@Test
+	public void printIndentsByStackFrameDepth() throws Exception {
+		List<DStep> steps = new ArrayList<DStep>();
+		DStep outer = new DStep();
+		outer.setDeclaringType("example.Foo");
+		outer.setMethodName("outer");
+		outer.setLineNumber(1);
+		outer.setStackFrameDepth(1);
+		steps.add(outer);
+		DStep inner = new DStep();
+		inner.setDeclaringType("example.Foo");
+		inner.setMethodName("inner");
+		inner.setLineNumber(2);
+		inner.setStackFrameDepth(3);
+		steps.add(inner);
+
+		assertEquals("example.Foo.outer:1\n"
+				+ "  example.Foo.inner:2\n", PrintUtils.printSteps(steps));
+	}
+
 }

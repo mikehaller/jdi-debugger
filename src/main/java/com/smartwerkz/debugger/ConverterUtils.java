@@ -15,6 +15,9 @@ import com.sun.jdi.connect.Connector.Argument;
 public class ConverterUtils {
 	public static Map<String, String> convertToStrings(
 			final Map<String, Argument> arguments) {
+		if (arguments == null) {
+			return null;
+		}
 		final Map<String, String> map = new LinkedHashMap<String, String>();
 		for (final Entry<String, Argument> entry : arguments.entrySet()) {
 			map.put(entry.getKey(), entry.getValue().value());
