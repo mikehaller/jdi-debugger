@@ -61,8 +61,11 @@ mvn exec:java -Dexec.mainClass="com.smartwerkz.debugger.Debugger"
   automatically by the Maven build)
 - Must run with a JDK (not just JRE) because JDI is part of `tools.jar` /
   `jdk.jdi` module
-- The original test had a hardcoded Windows classpath — tests are skipped
-  in CI and designed to be run locally
+- The test suite runs headless and non-interactively: `JvmDiTest` launches
+  `com.smartwerkz.debuggee.TestMain` as a debuggee child JVM, records the
+  full session, and the test ends when the debuggee exits (with a JUnit
+  timeout as a safety net). `PersistenceTest` covers the DAO layer against
+  an in-memory HSQLDB.
 
 ## License
 
