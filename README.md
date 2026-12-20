@@ -77,6 +77,55 @@ The launcher starts the debuggee as a child JVM, records the whole session
 and prints a summary when the debuggee exits. Note that JDI's launching
 connector cannot pass arguments to the debuggee's `main()`.
 
+### Persisting recordings (file-backed database)
+
+By default recordings live in an in-memory H2 database and are gone when the
+process exits. With `-db <file>`, recordings persist in a file-backed H2
+database (schema is updated, never dropped), so sessions accumulate and stay
+queryable across runs:
+
+```sh
+mvn exec:java -Dexec.args="-db recordings/my-session.h2 com.smartwerkz.debuggee.TestMain"
+```
+
+After each session the launcher reports the storage used, e.g.:
+
+```
+Session recorded: run #1
+  events : 327
+  steps  : 68
+  methods: 5
+  storage: 104.0 KB in 1 file(s) (recordings/my-session.h2.mv.db)
+```
+
+A toy session like `TestMain` (~70 steps) costs roughly **100 KB**; expect
+more for real programs (one row per step plus one per visible variable per
+stack frame).
+
+## Querying a Recording
+
+The `TimeTravelQuery` bean (plain JPQL through the DAO - no custom DSL)
+formalizes the typical time-travel questions:
+
+```java
+TimeTravelQuery query = (TimeTravelQuery) ctx.getBean("timeTravelQuery");
+
+// "At the moment doAnotherThing ran with i == 2, what was x?"
+DStep moment = query.findMoment(runId, "doAnotherThing", "i", "2");
+DVariable x = query.resolveVariableAtMoment(runId,
+        "doAnotherThing", "i", "2", "x");   // -> "2", caller frame
+
+// "Was foo initialized at that moment?" -> null: not visible yet
+DVariable foo = query.resolveVariableAtMoment(runId,
+        "doAnotherThing", "i", "2", "foo");
+
+// "When did foo first become visible?"
+DStep fooFirst = query.findFirstStepWithVariable(runId, "foo");
+```
+
+`TimeTravelQueryTest` runs exactly these questions against a recorded
+`TestMain` session.
+
 ## Limitations
 
 - The `jdk.jdi` module requires `--add-exports` flags on Java 9+ (handled

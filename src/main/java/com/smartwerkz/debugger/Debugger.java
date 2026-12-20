@@ -487,7 +487,13 @@ public class Debugger {
 	 * watchpoints, exceptions, monitor contention) and prints a summary
 	 * when the debuggee exits.
 	 *
-	 * Usage: Debugger [-cp <debuggee-classpath>] <main-class>
+	 * Usage: Debugger [-cp <debuggee-classpath>] [-db <database-file>]
+	 * <main-class>
+	 *
+	 * With -db, recordings persist in a file-backed H2 database at the given
+	 * path (schema is updated, never dropped) and the launcher reports the
+	 * storage used by the session. Without -db, an in-memory database is used
+	 * and the recording is gone when the process exits.
 	 *
 	 * Note: JDI's launching connector cannot pass arguments to the
 	 * debuggee's main() - extra command line arguments are ignored with a
@@ -495,14 +501,25 @@ public class Debugger {
 	 */
 	public static void main(String[] args) throws Exception {
 		String debuggeeClasspath = defaultDebuggeeClasspath();
+		String databaseFile = null;
 		int index = 0;
-		if (args.length > 1 && "-cp".equals(args[0])) {
-			debuggeeClasspath = args[1];
-			index = 2;
+		while (index < args.length && args[index].startsWith("-")) {
+			if ("-cp".equals(args[index]) && index + 1 < args.length) {
+				debuggeeClasspath = args[index + 1];
+				index += 2;
+			} else if ("-db".equals(args[index]) && index + 1 < args.length) {
+				databaseFile = args[index + 1];
+				index += 2;
+			} else {
+				System.err.println("Unknown or incomplete option: "
+						+ args[index]);
+				System.exit(1);
+				return;
+			}
 		}
 		if (index >= args.length) {
 			System.err.println("Usage: Debugger [-cp <debuggee-classpath>] "
-					+ "<main-class>");
+					+ "[-db <database-file>] <main-class>");
 			System.exit(1);
 			return;
 		}
@@ -513,8 +530,13 @@ public class Debugger {
 					+ (args.length - index - 1) + " extra argument(s).");
 		}
 
+		if (databaseFile != null) {
+			System.setProperty("debugger.db.file", databaseFile);
+		}
 		ClassPathXmlApplicationContext ctx = new ClassPathXmlApplicationContext(
-				"SpringApplicationContext-Development.xml");
+				 databaseFile != null
+						? "SpringApplicationContext-File.xml"
+						: "SpringApplicationContext-Development.xml");
 		try {
 			Debugger debugger = (Debugger) ctx.getBean("debugger");
 
@@ -542,9 +564,37 @@ public class Debugger {
 			VirtualMachine vm = connector.launch(arguments);
 			long runId = debugger.recordSession(vm, arguments);
 			printSummary(debugger, runId);
+			if (databaseFile != null) {
+				printStorageUsage(databaseFile);
+			}
 		} finally {
 			ctx.close();
 		}
+	}
+
+	/**
+	 * Report the on-disk storage used by a file-backed H2 database (H2 may
+	 * create several files per database, e.g. .h2.db / .trace.db).
+	 */
+	private static void printStorageUsage(String databaseFile) {
+		File base = new File(databaseFile).getAbsoluteFile();
+		File directory = base.getParentFile();
+		String prefix = base.getName();
+		File[] candidates = directory == null ? new File[0] : directory
+				.listFiles();
+		long totalBytes = 0;
+		int fileCount = 0;
+		if (candidates != null) {
+			for (File candidate : candidates) {
+				if (candidate.getName().startsWith(prefix)) {
+					totalBytes += candidate.length();
+					fileCount++;
+				}
+			}
+		}
+		System.out.printf(
+				"  storage: %.1f KB in %d file(s) (%s)%n",
+				totalBytes / 1024.0, fileCount, base);
 	}
 
 	/**
@@ -594,8 +644,8 @@ public class Debugger {
 
 	private static void printSummary(Debugger debugger, long runId) {
 		DRun run = debugger.getRun(runId);
-		int stepCount = debugger.debuggerDao.findAll(DStep.class).size();
-		int methodCount = debugger.debuggerDao.findAll(DMethod.class).size();
+		int stepCount = debugger.debuggerDao.findStepsForRun(runId).size();
+		int methodCount = debugger.debuggerDao.findMethodsForRun(runId).size();
 		System.out.println("Session recorded: run #" + runId);
 		System.out.println("  events : " + run.getEventCount());
 		System.out.println("  steps  : " + stepCount);
